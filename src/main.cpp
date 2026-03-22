@@ -4,21 +4,38 @@ int main() {
     while(1){
         cout<<"$ ";
         string s;
-        getline(cin,s);
+        cin>>s;
         if(s=="exit"){
             break;
         }
-        else if(s.substr(0,4)=="type"){
-            string s1=s.substr(5);
-            if(s1=="type"||s1=="exit"||s1=="echo"){
-                cout<<s1<<" is a shell builtin"<<endl;
+        else if(s=="type"){
+            string val;
+            cin>>val;
+            if(val=="type"||val=="exit"||val=="echo"){
+                cout<<val<<" is a shell builtin"<<endl;
             }
             else{
-                cout<<s1<<": not found"<<endl;
+                string path=getenv("PATH");
+                stringstream ss(path);
+                string dir;
+                int found=0;
+                while(getline(ss,dir,':')){
+                    string ans=dir+'/'+val;
+                    if(access(ans.c_str(),X_OK)==0){
+                        cout<<val<<" is "<<ans<<endl;
+                        found=1;
+                        break;
+                    }
+                }
+                if(!found){
+                    cout<<val<<":not found"<<endl;
+                }
             }
         }
-        else if(s.substr(0,4)=="echo"){
-            cout<<s.substr(5)<<endl;
+        else if(s=="echo"){
+            string val;
+            cin>>val;
+            cout<<val<<endl;
         }
         else{
             cout<<s<<": command not found"<<endl;
