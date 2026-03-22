@@ -5,10 +5,10 @@ int main() {
   while(1){
     cout<<"$ ";
   string s;
+  getline(cin,s);
   if(s=="exit"){
     break;
   }
-  getline(cin,s);
   cout<<s<<": command not found"<<endl;
   }
 }
