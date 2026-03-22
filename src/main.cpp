@@ -4,13 +4,15 @@ int main() {
     while(1){
         cout<<"$ ";
         string s;
-        cin>>s;
+        getline(cin,s);
         if(s=="exit"){
             break;
         }
-        else if(s=="type"){
+        else if(s.substr(0,4)=="type"){
             string val;
-            getline(cin,val);
+            for(int i=5;i<s.size();i++){
+                val+=s[i];
+            }
             if(val=="type"||val=="exit"||val=="echo"){
                 cout<<val<<" is a shell builtin"<<endl;
             }
@@ -32,9 +34,11 @@ int main() {
                 }
             }
         }
-        else if(s=="echo"){
+        else if(s.substr(0,4)=="echo"){
             string val;
-            getline(cin,val);
+            for(int i=5;i<s.size();i++){
+                val+=s[i];
+            }
             cout<<val<<endl;
         }
         else{
