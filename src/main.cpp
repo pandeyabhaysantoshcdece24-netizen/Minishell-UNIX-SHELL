@@ -28,7 +28,7 @@ int main() {
                     }
                 }
                 if(!found){
-                    cout<<val<<":not found"<<endl;
+                    cout<<val<<": not found"<<endl;
                 }
             }
         }
