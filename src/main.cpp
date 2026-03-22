@@ -10,7 +10,7 @@ int main() {
         }
         else if(s=="type"){
             string val;
-            cin>>val;
+            getline(cin,val);
             if(val=="type"||val=="exit"||val=="echo"){
                 cout<<val<<" is a shell builtin"<<endl;
             }
@@ -34,7 +34,7 @@ int main() {
         }
         else if(s=="echo"){
             string val;
-            cin>>val;
+            getline(cin,val);
             cout<<val<<endl;
         }
         else{
