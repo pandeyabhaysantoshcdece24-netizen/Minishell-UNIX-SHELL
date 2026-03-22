@@ -5,6 +5,9 @@ int main() {
   while(1){
     cout<<"$ ";
   string s;
+  if(s=="exit"){
+    break;
+  }
   getline(cin,s);
   cout<<s<<": command not found"<<endl;
   }
