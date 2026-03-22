@@ -17,6 +17,9 @@ int main() {
                 cout<<s1<<": not found"<<endl;
             }
         }
+        if(s.substr(0,4)=="echo"){
+            cout<<s.substr(5)<<endl;
+        }
         
     }
 
