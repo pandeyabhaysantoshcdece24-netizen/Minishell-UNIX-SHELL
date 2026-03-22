@@ -8,7 +8,7 @@ int main() {
         if(s=="exit"){
             break;
         }
-        if(s.substr(0,4)=="type"){
+        else if(s.substr(0,4)=="type"){
             string s1=s.substr(5);
             if(s1=="type"||s1=="exit"||s1=="echo"){
                 cout<<s1<<" is a shell builtin"<<endl;
@@ -17,10 +17,12 @@ int main() {
                 cout<<s1<<": not found"<<endl;
             }
         }
-        if(s.substr(0,4)=="echo"){
+        else if(s.substr(0,4)=="echo"){
             cout<<s.substr(5)<<endl;
         }
-        
+        else{
+            cout<<s<<": command not found"<<endl;
+        }
     }
 
     return 0;
