@@ -21,7 +21,7 @@ int main() {
             for(int i=5;i<s.size();i++){
                 val+=s[i];
             }
-            if(val=="type"||val=="exit"||val=="echo"){
+            if(val=="type"||val=="exit"||val=="echo"||val=="pwd"){
                 cout<<val<<" is a shell builtin"<<endl;
             }
             else{
