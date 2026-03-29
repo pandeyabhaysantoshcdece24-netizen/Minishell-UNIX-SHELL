@@ -1,6 +1,9 @@
 #include <bits/stdc++.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <libgen.h>
+#include <cstring>
+
 using namespace std;
 int main() {
     while(1){
@@ -17,8 +20,29 @@ int main() {
         }
         else if(s.substr(0,2)=="cd"){
             string ans=s.substr(3);
-            if(chdir(ans.c_str())!=0){
-                cout<<"cd: "<<ans<<": No such file or directory"<<endl;
+            if(ans[0]=='/'){
+                if(chdir(ans.c_str())!=0){
+                    cout<<"cd: "<<ans<<": No such file or directory"<<endl;
+                }
+            }
+            else{
+                char add[5000];
+                getcwd(add,sizeof(add));
+                string cur=add;
+                if(ans.substr(0,2)=="./"){
+                    string ans1=cur+ans.substr(1);
+                    if(chdir(ans1.c_str())!=0){
+                        cout<<"cd: "<<ans1<<": No such file or directory"<<endl;
+                    }
+                }
+                else{
+                    int cnt=0;
+                    for(int i=0;i<ans.size();i++){
+                        if(ans[i]=='/'){
+                            chdir("..");
+                        }
+                    }
+                }
             }
         }
         else if(s.substr(0,4)=="type"){
