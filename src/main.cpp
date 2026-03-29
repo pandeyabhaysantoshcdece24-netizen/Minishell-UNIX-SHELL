@@ -12,8 +12,13 @@ int main() {
         }
         else if(s=="pwd"){
             char ans[5000];
-            if(getcwd(ans,sizeof(ans))!=NULL){
-                cout<<ans<<endl;
+            getcwd(ans,sizeof(ans));
+            cout<<ans<<endl;
+        }
+        else if(s.substr(0,2)=="cd"){
+            string ans=s.substr(3);
+            if(chdir(ans.c_str())!=0){
+                cout<<"cd: "<<ans<<": No such file or directory"<<endl;
             }
         }
         else if(s.substr(0,4)=="type"){
@@ -21,7 +26,7 @@ int main() {
             for(int i=5;i<s.size();i++){
                 val+=s[i];
             }
-            if(val=="type"||val=="exit"||val=="echo"||val=="pwd"){
+            if(val=="type"||val=="exit"||val=="echo"||val=="pwd"||val=="cd"){
                 cout<<val<<" is a shell builtin"<<endl;
             }
             else{
