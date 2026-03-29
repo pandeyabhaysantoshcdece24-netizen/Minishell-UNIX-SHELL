@@ -1,4 +1,6 @@
 #include <bits/stdc++.h>
+#include <unistd.h>
+#include <sys/wait.h>
 using namespace std;
 int main() {
     while(1){
@@ -42,7 +44,29 @@ int main() {
             cout<<val<<endl;
         }
         else{
-            cout<<s<<": command not found"<<endl;
+            stringstream ss(s);
+            vector<string>tokens;
+            string token;
+            while(ss>>token){
+                tokens.push_back(token);
+            }
+            if(tokens.empty()){
+                continue;
+            }
+            vector<char*>args;
+            for(string &p:tokens){
+                args.push_back((char*)p.c_str());
+            }
+            args.push_back(NULL);
+            pid_t pi=fork();
+            if(pi==0){
+                execvp(args[0],args.data());
+                cout<<tokens[0]<<": command not found"<<endl;
+                exit(1);
+            }
+            else if(pi>0){
+                waitpid(pi,NULL,0);
+            }
         }
     }
 
