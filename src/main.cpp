@@ -10,6 +10,12 @@ int main() {
         if(s=="exit"){
             break;
         }
+        else if(s=="pwd"){
+            char ans[5000];
+            if(getcwd(ans,sizeof(ans))!=NULL){
+                cout<<ans<<endl;
+            }
+        }
         else if(s.substr(0,4)=="type"){
             string val;
             for(int i=5;i<s.size();i++){
