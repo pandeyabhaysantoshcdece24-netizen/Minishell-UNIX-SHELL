@@ -82,15 +82,26 @@ int main() {
             continue;
         }
 
-        string redirect_file = "";
-        bool do_redirect = false;
+        string redirect_out_file = "";
+        string redirect_err_file = "";
+        bool do_redirect_out = false;
+        bool do_redirect_err = false;
         
+        // Parse out any redirection commands dynamically
         for (size_t i = 0; i < tokens.size(); ++i) {
             if (tokens[i] == ">" || tokens[i] == "1>") {
                 if (i + 1 < tokens.size()) {
-                    redirect_file = tokens[i + 1];
+                    redirect_out_file = tokens[i + 1];
                     tokens.erase(tokens.begin() + i, tokens.end());
-                    do_redirect = true;
+                    do_redirect_out = true;
+                    break;
+                }
+            }
+            else if (tokens[i] == "2>") {
+                if (i + 1 < tokens.size()) {
+                    redirect_err_file = tokens[i + 1];
+                    tokens.erase(tokens.begin() + i, tokens.end());
+                    do_redirect_err = true;
                     break;
                 }
             }
@@ -100,24 +111,46 @@ int main() {
             continue;
         }
 
+        // Apply Standard Output (stdout) Redirection
         int saved_stdout = -1;
-        if (do_redirect) {
+        if (do_redirect_out) {
             saved_stdout = dup(STDOUT_FILENO);
-            int fd = open(redirect_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (fd < 0) {
+            int fd_out = open(redirect_out_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd_out < 0) {
                 if (saved_stdout >= 0) close(saved_stdout);
                 continue;
             }
-            dup2(fd, STDOUT_FILENO);
-            close(fd);
+            dup2(fd_out, STDOUT_FILENO);
+            close(fd_out);
+        }
+
+        // Apply Standard Error (stderr) Redirection
+        int saved_stderr = -1;
+        if (do_redirect_err) {
+            saved_stderr = dup(STDERR_FILENO);
+            int fd_err = open(redirect_err_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd_err < 0) {
+                if (saved_stderr >= 0) close(saved_stderr);
+                if (saved_stdout >= 0) {
+                    dup2(saved_stdout, STDOUT_FILENO);
+                    close(saved_stdout);
+                }
+                continue;
+            }
+            dup2(fd_err, STDERR_FILENO);
+            close(fd_err);
         }
 
         string command = tokens[0];
 
         if(command == "exit"){
-            if (do_redirect) {
+            if (do_redirect_out) {
                 dup2(saved_stdout, STDOUT_FILENO);
                 close(saved_stdout);
+            }
+            if (do_redirect_err) {
+                dup2(saved_stderr, STDERR_FILENO);
+                close(saved_stderr);
             }
             break;
         }
@@ -132,8 +165,9 @@ int main() {
                 ans = getenv("HOME");
             }
             if(ans[0]=='/'){
-                if(chdir(ans.c_str())!=0){
-                    cout<<"cd: "<<ans<<": No such file or directory"<<endl;
+                if(chdir(ans.c_str())!=0) {
+                    // Send error directly to stderr stream
+                    cerr<<"cd: "<<ans<<": No such file or directory"<<endl;
                 }
             }
             else{
@@ -143,7 +177,7 @@ int main() {
                 if(ans.substr(0,2)=="./"){
                     string ans1=cur+ans.substr(1);
                     if(chdir(ans1.c_str())!=0){
-                        cout<<"cd: "<<ans1<<": No such file or directory"<<endl;
+                        cerr<<"cd: "<<ans1<<": No such file or directory"<<endl;
                     }
                 }
                 else{
@@ -195,7 +229,8 @@ int main() {
             pid_t pi=fork();
             if(pi==0){
                 execvp(args[0],args.data());
-                cout<<tokens[0]<<": command not found"<<endl;
+                // Fork failure errors go to stderr
+                cerr<<tokens[0]<<": command not found"<<endl;
                 exit(1);
             }
             else if(pi>0){
@@ -203,9 +238,14 @@ int main() {
             }
         }
 
-        if (do_redirect) {
+        // Clean up and restore stream settings for the next user input sequence
+        if (do_redirect_out) {
             dup2(saved_stdout, STDOUT_FILENO);
             close(saved_stdout);
+        }
+        if (do_redirect_err) {
+            dup2(saved_stderr, STDERR_FILENO);
+            close(saved_stderr);
         }
     }
 
