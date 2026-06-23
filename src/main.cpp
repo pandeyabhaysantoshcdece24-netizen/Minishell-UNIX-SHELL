@@ -23,6 +23,21 @@ vector<string> parse_arguments(const string &input_str) {
                 has_content = true;
             }
         }
+        else if (c == '\\' && in_double_quotes) {
+            if (i + 1 < input_str.size()) {
+                char next_c = input_str[i + 1];
+                if (next_c == '"' || next_c == '\\' || next_c == '$' || next_c == '`') {
+                    i++;
+                    current_token += input_str[i];
+                } else {
+                    current_token += c;
+                }
+                has_content = true;
+            } else {
+                current_token += c;
+                has_content = true;
+            }
+        }
         else if (c == '\'' && !in_double_quotes) {
             in_single_quotes = !in_single_quotes;
             has_content = true;
