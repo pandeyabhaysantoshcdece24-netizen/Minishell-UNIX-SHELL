@@ -20,6 +20,9 @@ int main() {
         }
         else if(s.substr(0,2)=="cd"){
             string ans=s.substr(3);
+            if (ans == "~") {
+                ans = getenv("HOME");
+            }
             if(ans[0]=='/'){
                 if(chdir(ans.c_str())!=0){
                     cout<<"cd: "<<ans<<": No such file or directory"<<endl;
