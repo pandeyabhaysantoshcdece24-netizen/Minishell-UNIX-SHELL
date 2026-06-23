@@ -5,21 +5,67 @@
 #include <cstring>
 
 using namespace std;
+
+vector<string> parse_arguments(const string &input_str) {
+    vector<string> tokens;
+    string current_token = "";
+    bool in_single_quotes = false;
+    bool has_content = false;
+
+    for (size_t i = 0; i < input_str.size(); ++i) {
+        char c = input_str[i];
+
+        if (c == '\'') {
+            in_single_quotes = !in_single_quotes;
+            has_content = true;
+        } 
+        else if (in_single_quotes) {
+            current_token += c;
+        } 
+        else {
+            if (isspace(c)) {
+                if (has_content) {
+                    tokens.push_back(current_token);
+                    current_token = "";
+                    has_content = false;
+                }
+            } else {
+                current_token += c;
+                has_content = true;
+            }
+        }
+    }
+
+    if (has_content) {
+        tokens.push_back(current_token);
+    }
+
+    return tokens;
+}
+
 int main() {
     while(1){
         cout<<"$ ";
         string s;
         getline(cin,s);
-        if(s=="exit"){
+
+        vector<string> tokens = parse_arguments(s);
+        if (tokens.empty()) {
+            continue;
+        }
+
+        string command = tokens[0];
+
+        if(command == "exit"){
             break;
         }
-        else if(s=="pwd"){
+        else if(command == "pwd"){
             char ans[5000];
             getcwd(ans,sizeof(ans));
             cout<<ans<<endl;
         }
-        else if(s.substr(0,2)=="cd"){
-            string ans=s.substr(3);
+        else if(command == "cd"){
+            string ans = (tokens.size() > 1) ? tokens[1] : "";
             if (ans == "~") {
                 ans = getenv("HOME");
             }
@@ -48,11 +94,8 @@ int main() {
                 }
             }
         }
-        else if(s.substr(0,4)=="type"){
-            string val;
-            for(int i=5;i<s.size();i++){
-                val+=s[i];
-            }
+        else if(command == "type"){
+            string val = (tokens.size() > 1) ? tokens[1] : "";
             if(val=="type"||val=="exit"||val=="echo"||val=="pwd"||val=="cd"){
                 cout<<val<<" is a shell builtin"<<endl;
             }
@@ -74,28 +117,19 @@ int main() {
                 }
             }
         }
-        else if(s.substr(0,4)=="echo"){
-            string val;
-            for(int i=5;i<s.size();i++){
-                val+=s[i];
+        else if(command == "echo"){
+            for(size_t i = 1; i < tokens.size(); ++i) {
+                cout << tokens[i] << (i + 1 < tokens.size() ? " " : "");
             }
-            cout<<val<<endl;
+            cout << endl;
         }
         else{
-            stringstream ss(s);
-            vector<string>tokens;
-            string token;
-            while(ss>>token){
-                tokens.push_back(token);
-            }
-            if(tokens.empty()){
-                continue;
-            }
             vector<char*>args;
             for(string &p:tokens){
                 args.push_back((char*)p.c_str());
             }
             args.push_back(NULL);
+            
             pid_t pi=fork();
             if(pi==0){
                 execvp(args[0],args.data());
