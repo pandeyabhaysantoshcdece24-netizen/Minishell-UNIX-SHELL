@@ -16,7 +16,14 @@ vector<string> parse_arguments(const string &input_str) {
     for (size_t i = 0; i < input_str.size(); ++i) {
         char c = input_str[i];
 
-        if (c == '\'' && !in_double_quotes) {
+        if (c == '\\' && !in_single_quotes && !in_double_quotes) {
+            if (i + 1 < input_str.size()) {
+                i++;
+                current_token += input_str[i];
+                has_content = true;
+            }
+        }
+        else if (c == '\'' && !in_double_quotes) {
             in_single_quotes = !in_single_quotes;
             has_content = true;
         } 
