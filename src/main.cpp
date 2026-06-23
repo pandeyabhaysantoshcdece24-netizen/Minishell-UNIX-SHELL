@@ -10,16 +10,21 @@ vector<string> parse_arguments(const string &input_str) {
     vector<string> tokens;
     string current_token = "";
     bool in_single_quotes = false;
+    bool in_double_quotes = false;
     bool has_content = false;
 
     for (size_t i = 0; i < input_str.size(); ++i) {
         char c = input_str[i];
 
-        if (c == '\'') {
+        if (c == '\'' && !in_double_quotes) {
             in_single_quotes = !in_single_quotes;
             has_content = true;
         } 
-        else if (in_single_quotes) {
+        else if (c == '"' && !in_single_quotes) {
+            in_double_quotes = !in_double_quotes;
+            has_content = true;
+        }
+        else if (in_single_quotes || in_double_quotes) {
             current_token += c;
         } 
         else {
