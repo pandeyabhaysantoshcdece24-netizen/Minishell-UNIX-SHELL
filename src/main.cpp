@@ -3,6 +3,7 @@
 #include <sys/wait.h>
 #include <libgen.h>
 #include <cstring>
+#include <fcntl.h>
 
 using namespace std;
 
@@ -81,9 +82,43 @@ int main() {
             continue;
         }
 
+        string redirect_file = "";
+        bool do_redirect = false;
+        
+        for (size_t i = 0; i < tokens.size(); ++i) {
+            if (tokens[i] == ">" || tokens[i] == "1>") {
+                if (i + 1 < tokens.size()) {
+                    redirect_file = tokens[i + 1];
+                    tokens.erase(tokens.begin() + i, tokens.end());
+                    do_redirect = true;
+                    break;
+                }
+            }
+        }
+
+        if (tokens.empty()) {
+            continue;
+        }
+
+        int saved_stdout = -1;
+        if (do_redirect) {
+            saved_stdout = dup(STDOUT_FILENO);
+            int fd = open(redirect_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd < 0) {
+                if (saved_stdout >= 0) close(saved_stdout);
+                continue;
+            }
+            dup2(fd, STDOUT_FILENO);
+            close(fd);
+        }
+
         string command = tokens[0];
 
         if(command == "exit"){
+            if (do_redirect) {
+                dup2(saved_stdout, STDOUT_FILENO);
+                close(saved_stdout);
+            }
             break;
         }
         else if(command == "pwd"){
@@ -166,6 +201,11 @@ int main() {
             else if(pi>0){
                 waitpid(pi,NULL,0);
             }
+        }
+
+        if (do_redirect) {
+            dup2(saved_stdout, STDOUT_FILENO);
+            close(saved_stdout);
         }
     }
 
