@@ -227,8 +227,11 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
     }
 
     vector<char*> args;
-    for (auto& str : cmd_tokens) args.push_back(&str[0]);
+    for (const auto& str : cmd_tokens) {
+        args.push_back(const_cast<char*>(str.c_str()));
+    }
     args.push_back(nullptr);
+    
     execvp(args[0], args.data());
     cerr << args[0] << ": command not found" << endl;
     exit(1);
