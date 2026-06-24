@@ -86,14 +86,25 @@ int main() {
         string redirect_err_file = "";
         bool do_redirect_out = false;
         bool do_redirect_err = false;
+        bool append_out = false; // Flag to track if we should append or overwrite
         
         // Parse out any redirection commands dynamically
         for (size_t i = 0; i < tokens.size(); ++i) {
-            if (tokens[i] == ">" || tokens[i] == "1>") {
+            if (tokens[i] == ">>" || tokens[i] == "1>>") {
                 if (i + 1 < tokens.size()) {
                     redirect_out_file = tokens[i + 1];
                     tokens.erase(tokens.begin() + i, tokens.end());
                     do_redirect_out = true;
+                    append_out = true; // Flagged for appending!
+                    break;
+                }
+            }
+            else if (tokens[i] == ">" || tokens[i] == "1>") {
+                if (i + 1 < tokens.size()) {
+                    redirect_out_file = tokens[i + 1];
+                    tokens.erase(tokens.begin() + i, tokens.end());
+                    do_redirect_out = true;
+                    append_out = false; // Flagged for regular overwriting
                     break;
                 }
             }
@@ -115,7 +126,16 @@ int main() {
         int saved_stdout = -1;
         if (do_redirect_out) {
             saved_stdout = dup(STDOUT_FILENO);
-            int fd_out = open(redirect_out_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            
+            // Choose file open flags conditionally based on append_out
+            int flags = O_WRONLY | O_CREAT;
+            if (append_out) {
+                flags |= O_APPEND;
+            } else {
+                flags |= O_TRUNC;
+            }
+
+            int fd_out = open(redirect_out_file.c_str(), flags, 0644);
             if (fd_out < 0) {
                 if (saved_stdout >= 0) close(saved_stdout);
                 continue;
@@ -166,7 +186,6 @@ int main() {
             }
             if(ans[0]=='/'){
                 if(chdir(ans.c_str())!=0) {
-                    // Send error directly to stderr stream
                     cerr<<"cd: "<<ans<<": No such file or directory"<<endl;
                 }
             }
@@ -229,7 +248,6 @@ int main() {
             pid_t pi=fork();
             if(pi==0){
                 execvp(args[0],args.data());
-                // Fork failure errors go to stderr
                 cerr<<tokens[0]<<": command not found"<<endl;
                 exit(1);
             }
