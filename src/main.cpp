@@ -4,8 +4,25 @@
 #include <libgen.h>
 #include <cstring>
 #include <fcntl.h>
-
+#include <readline/readline.h>
+#include <readline/history.h>
 using namespace std;
+
+vector<string>builtins={"echo","exit"};
+char* command_generator(const char* text, int state) {
+    static size_t list_index, len;
+    if (!state) { list_index = 0; len = strlen(text); }
+
+    while (list_index < builtins.size()) {
+        string cmd = builtins[list_index++];
+        if (cmd.compare(0, len, text) == 0) return strdup(cmd.c_str());
+    }
+    return NULL;
+}
+char** my_completion(const char* text, int start, int end) {
+    rl_attempted_completion_over = 1; 
+    return rl_completion_matches(text, command_generator);
+}
 
 vector<string> parse_arguments(const string &input_str) {
     vector<string> tokens;
@@ -72,10 +89,14 @@ vector<string> parse_arguments(const string &input_str) {
 }
 
 int main() {
+    rl_attempted_completion_function = my_completion;
     while(1){
-        cout<<"$ ";
-        string s;
-        getline(cin,s);
+        char*input =readline("$ ");
+        if(!input){
+            break;
+        }
+        string s(input);
+        free(input);
 
         vector<string> tokens = parse_arguments(s);
         if (tokens.empty()) {
