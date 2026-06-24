@@ -224,15 +224,37 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "history") {
-        HIST_ENTRY **list = history_list();
-        if (list) {
-            for (int i = 0; list[i] != nullptr; i++) {
-                cout << "    " << (i + 1) << "  " << list[i]->line << endl;
-                }
+    HIST_ENTRY **list = history_list();
+    if (list) {
+        // 1. Calculate total entries in history
+        int total_entries = 0;
+        while (list[total_entries] != nullptr) {
+            total_entries++;
         }
-        if (inside_pipe) exit(0);
-        return;
+
+        // 2. Determine where to start printing
+        int start_index = 0; 
+        if (cmd_tokens.size() > 1) {
+            try {
+                // Parse <n> from the argument (e.g., history 2)
+                int n = stoi(cmd_tokens[1]);
+                if (n > 0 && n < total_entries) {
+                    start_index = total_entries - n;
+                }
+            } catch (...) {
+                // If parsing fails (e.g., non-numeric argument), default to showing everything
+                start_index = 0;
+            }
+        }
+
+        // 3. Print from the calculated start_index to the end
+        for (int i = start_index; i < total_entries; i++) {
+            cout << "    " << (i + 1) << "  " << list[i]->line << endl;
+        }
     }
+    if (inside_pipe) exit(0);
+    return;
+}
     else if (command == "echo") {
         for (size_t i = 1; i < cmd_tokens.size(); ++i) {
             cout << cmd_tokens[i] << (i + 1 < cmd_tokens.size() ? " " : "");
