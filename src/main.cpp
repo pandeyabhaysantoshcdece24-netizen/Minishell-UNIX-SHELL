@@ -256,39 +256,89 @@ int main() {
             continue;
         }
 
-        vector<string> cmd1, cmd2;
-        if (split_pipeline(tokens, cmd1, cmd2)) {
-            int pipe_fds[2];
-            if (pipe(pipe_fds) == -1) {
-                perror("pipe failed");
-                continue;
+        // 1. CHANGER: Identify if a pipeline exists and parse all pipeline segments
+        bool has_pipe = false;
+        vector<vector<string>> commands;
+        vector<string> current_cmd;
+
+        for (const auto& token : tokens) {
+            if (token == "|") {
+                has_pipe = true;
+                if (!current_cmd.empty()) {
+                    commands.push_back(current_cmd);
+                    current_cmd.clear();
+                }
+            } else {
+                current_cmd.push_back(token);
+            }
+        }
+        if (!current_cmd.empty()) {
+            commands.push_back(current_cmd);
+        }
+
+        // 2. CHANGER: Handle Multi-stage Pipeline Execution (N >= 2 commands)
+        if (has_pipe && !commands.empty()) {
+            size_t num_commands = commands.size();
+            size_t num_pipes = num_commands - 1;
+            
+            // Vector to hold all the pipe file descriptors: pipes[i][0] and pipes[i][1]
+            vector<array<int, 2>> pipes(num_pipes);
+            bool pipe_error = false;
+
+            for (size_t i = 0; i < num_pipes; i++) {
+                if (pipe(pipes[i].data()) == -1) {
+                    perror("pipe failed");
+                    pipe_error = true;
+                    break;
+                }
+            }
+            if (pipe_error) continue;
+
+            vector<pid_t> pids;
+
+            for (size_t i = 0; i < num_commands; i++) {
+                pid_t pid = fork();
+                if (pid == 0) { // -------- CHILD PROCESS --------
+                    // If not the first command, read input from the previous pipe's read end
+                    if (i > 0) {
+                        dup2(pipes[i - 1][0], STDIN_FILENO);
+                    }
+                    // If not the last command, output to the current pipe's write end
+                    if (i < num_commands - 1) {
+                        dup2(pipes[i][1], STDOUT_FILENO);
+                    }
+
+                    // CRITICAL: Close all duplicated pipe ends in the child
+                    for (size_t j = 0; j < num_pipes; j++) {
+                        close(pipes[j][0]);
+                        close(pipes[j][1]);
+                    }
+
+                    // Execute using your existing runner function
+                    run_command_node(commands[i], true);
+                } else if (pid < 0) {
+                    perror("fork failed");
+                } else {
+                    pids.push_back(pid);
+                }
             }
 
-            pid_t pid1 = fork();
-            if (pid1 == 0) {
-                dup2(pipe_fds[1], STDOUT_FILENO);
-                close(pipe_fds[0]); 
-                close(pipe_fds[1]); 
-                run_command_node(cmd1, true);
+            // -------- PARENT PROCESS --------
+            // CRITICAL: Parent must close all pipe descriptors so children receive EOF properly
+            for (size_t j = 0; j < num_pipes; j++) {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
             }
 
-            pid_t pid2 = fork();
-            if (pid2 == 0) {
-                dup2(pipe_fds[0], STDIN_FILENO);
-                close(pipe_fds[1]);
-                close(pipe_fds[0]); 
-                run_command_node(cmd2, true);
+            // Wait for all spawned child processes to clean up execution
+            for (pid_t pid : pids) {
+                int status;
+                waitpid(pid, &status, 0);
             }
-
-            close(pipe_fds[0]);
-            close(pipe_fds[1]);
-
-            int status;
-            waitpid(pid1, &status, 0);
-            waitpid(pid2, &status, 0);
             continue;
         }
 
+        // --- EVERYTHING BELOW REMAINS THE SAME (REDIRECTIONS & SINGLE COMMAND RUNNERS) ---
         string redirect_out_file = "";
         string redirect_err_file = "";
         bool do_redirect_out = false;
