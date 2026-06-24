@@ -1,9 +1,4 @@
-#include <iostream>
-#include <string>
-#include <vector>
-#include <sstream>
-#include <algorithm>
-#include <array>
+#include <bits/stdc++.h>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <libgen.h>
