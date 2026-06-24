@@ -64,8 +64,12 @@ char* command_generator(const char* text, int state) {
 }
 
 char** my_completion(const char* text, int start, int end) {
-    rl_attempted_completion_over = 1; 
-    return rl_completion_matches(text, command_generator);
+    if(start==0){
+        rl_attempted_completion_over=1;
+        return rl_completion_matches(text,command_generator);
+    }
+    rl_attempted_completion_over = 0; 
+    return NULL;
 }
 
 vector<string> parse_arguments(const string &input_str) {
