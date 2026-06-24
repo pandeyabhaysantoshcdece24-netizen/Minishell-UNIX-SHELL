@@ -308,6 +308,18 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
 
 int main() {
     rl_attempted_completion_function = my_completion;
+    char* histfile_env = getenv("HISTFILE");
+    if (histfile_env) {
+        read_history(histfile_env);
+        
+        // Synchronize our tracker bookmark so we know what's already saved
+        HIST_ENTRY **list = history_list();
+        if (list) {
+            int total = 0;
+            while (list[total] != nullptr) total++;
+            history_synced_count = total;
+        }
+    }
     while (1) {
         char* input = readline("$ ");
         if (!input) {
