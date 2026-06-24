@@ -63,12 +63,6 @@ char* command_generator(const char* text, int state) {
     return NULL;
 }
 
-    while (list_index < builtins.size()) {
-        string cmd = builtins[list_index++];
-        if (cmd.compare(0, len, text) == 0) return strdup(cmd.c_str());
-    }
-    return NULL;
-}
 char** my_completion(const char* text, int start, int end) {
     rl_attempted_completion_over = 1; 
     return rl_completion_matches(text, command_generator);
