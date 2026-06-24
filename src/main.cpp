@@ -11,11 +11,6 @@ using namespace std;
 
 vector<string>completion_candidates;
 
-#include <dirent.h> // Make sure this header is at the top of your file for reading directories
-
-// Global vector to dynamically hold candidates for the current tab-press
-vector<string> completion_candidates;
-
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
 
