@@ -477,7 +477,7 @@ int main() {
             continue;
         }
         bool is_background=false;
-        if(tokens.back=="&"){
+        if(tokens.back()=="&"){
             is_background=true;
             tokens.pop_back();
         }
