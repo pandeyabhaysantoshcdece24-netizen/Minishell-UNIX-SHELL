@@ -6,12 +6,67 @@
 #include <fcntl.h>
 #include <readline/readline.h>
 #include <readline/history.h>
+#include <dirent.h>
 using namespace std;
 
-vector<string>builtins={"echo","exit"};
+vector<string>completion_candidates;
+
+#include <dirent.h> // Make sure this header is at the top of your file for reading directories
+
+// Global vector to dynamically hold candidates for the current tab-press
+vector<string> completion_candidates;
+
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
-    if (!state) { list_index = 0; len = strlen(text); }
+
+    if (!state) {
+        list_index = 0;
+        len = strlen(text);
+        completion_candidates.clear();
+        completion_candidates.push_back("echo");
+        completion_candidates.push_back("exit");
+        completion_candidates.push_back("pwd");
+        completion_candidates.push_back("cd");
+        completion_candidates.push_back("type");
+
+        char* path_env = getenv("PATH");
+        if (path_env) {
+            string path_str(path_env);
+            stringstream ss(path_str);
+            string dir_path;
+
+            while (getline(ss, dir_path, ':')) {
+                DIR* dir = opendir(dir_path.c_str());
+                if (!dir) continue; 
+
+                struct dirent* entry;
+                while ((entry = readdir(dir)) != NULL) {
+                    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+                        continue;
+                    }
+
+                    string full_path = dir_path + "/" + entry->d_name;
+                    if (access(full_path.c_str(), X_OK) == 0) {
+                        completion_candidates.push_back(entry->d_name);
+                    }
+                }
+                closedir(dir);
+            }
+        }
+
+        sort(completion_candidates.begin(), completion_candidates.end());
+        completion_candidates.erase(unique(completion_candidates.begin(), completion_candidates.end()), completion_candidates.end());
+    }
+
+    while (list_index < completion_candidates.size()) {
+        string candidate = completion_candidates[list_index++];
+        if (candidate.compare(0, len, text) == 0) {
+            return strdup(candidate.c_str());
+        }
+    }
+
+    return NULL;
+}
 
     while (list_index < builtins.size()) {
         string cmd = builtins[list_index++];
