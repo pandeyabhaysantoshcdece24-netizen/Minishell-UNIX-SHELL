@@ -86,7 +86,8 @@ int main() {
         string redirect_err_file = "";
         bool do_redirect_out = false;
         bool do_redirect_err = false;
-        bool append_out = false; // Flag to track if we should append or overwrite
+        bool append_out = false; 
+        bool append_err=false;
         
         // Parse out any redirection commands dynamically
         for (size_t i = 0; i < tokens.size(); ++i) {
@@ -113,6 +114,15 @@ int main() {
                     redirect_err_file = tokens[i + 1];
                     tokens.erase(tokens.begin() + i, tokens.end());
                     do_redirect_err = true;
+                    break;
+                }
+            }
+            else if (tokens[i] == "2>>") {
+                if (i+1<token.size()){
+                    redirect_err_file=tokens[i+1];
+                    tokens.erase(tokens.begin()+i,tokens.end());
+                    do_redirect_err=true;
+                    append_err=true;
                     break;
                 }
             }
@@ -148,6 +158,15 @@ int main() {
         int saved_stderr = -1;
         if (do_redirect_err) {
             saved_stderr = dup(STDERR_FILENO);
+
+            int err_flags=O_WRONLY|O_CREAT;
+            if(append_err){
+                err_flags|=O_APPEND;
+            }
+            else{
+                err_flags|=O_TRUNC;
+            }
+
             int fd_err = open(redirect_err_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (fd_err < 0) {
                 if (saved_stderr >= 0) close(saved_stderr);
