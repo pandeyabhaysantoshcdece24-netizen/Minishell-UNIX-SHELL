@@ -118,7 +118,7 @@ int main() {
                 }
             }
             else if (tokens[i] == "2>>") {
-                if (i+1<token.size()){
+                if (i+1<tokens.size()){
                     redirect_err_file=tokens[i+1];
                     tokens.erase(tokens.begin()+i,tokens.end());
                     do_redirect_err=true;
