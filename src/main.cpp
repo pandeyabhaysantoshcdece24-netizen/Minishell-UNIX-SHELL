@@ -167,7 +167,7 @@ int main() {
                 err_flags|=O_TRUNC;
             }
 
-            int fd_err = open(redirect_err_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            int fd_err = open(redirect_err_file.c_str(), err_flags, 0644);
             if (fd_err < 0) {
                 if (saved_stderr >= 0) close(saved_stderr);
                 if (saved_stdout >= 0) {
