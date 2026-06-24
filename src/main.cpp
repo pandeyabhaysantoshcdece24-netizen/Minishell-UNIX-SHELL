@@ -223,6 +223,21 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         if (inside_pipe) exit(0);
         return;
     }
+    else if(command=="history"){
+        HISTORY_STATE *state = history_get_history_state();
+        if(state){
+            for(int i=0;i<state->length;i++){
+                HIST_ENTRY *entry = history_get(state->history_base + i);
+                if (entry) {
+                        // Formatting matches typical shell output: right-aligned index spacing
+                    cout << "    " << (i + 1) << "  " << entry->line << endl;
+                }
+            }
+            free(state);
+        }
+        if(inside_pipe) exit (0);
+        return;
+    }
     else if (command == "echo") {
         for (size_t i = 1; i < cmd_tokens.size(); ++i) {
             cout << cmd_tokens[i] << (i + 1 < cmd_tokens.size() ? " " : "");
@@ -250,6 +265,9 @@ int main() {
             break;
         }
         string s(input);
+        if(!s.empty()){
+            add_history(input);
+        }
         free(input);
 
         vector<string> tokens = parse_arguments(s);
@@ -432,7 +450,7 @@ int main() {
         }
 
         string cmd_name = tokens[0];
-        if (cmd_name == "exit" || cmd_name == "cd" || cmd_name == "pwd" || cmd_name == "type" || cmd_name == "echo") {
+        if (cmd_name == "exit" || cmd_name == "cd" || cmd_name == "pwd" || cmd_name == "type" || cmd_name == "echo"|| cmd_name=="history") {
             run_command_node(tokens, false);
         } else {
             pid_t pid = fork();
