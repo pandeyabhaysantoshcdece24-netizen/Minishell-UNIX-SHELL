@@ -159,6 +159,10 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
     string command = cmd_tokens[0];
 
     if (command == "exit") {
+        char* histfile_env = getenv("HISTFILE");
+        if (histfile_env) {
+            write_history(histfile_env);
+        }
         exit(0); 
     }
     else if (command == "pwd") {
