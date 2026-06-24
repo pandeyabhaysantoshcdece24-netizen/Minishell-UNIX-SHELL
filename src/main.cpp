@@ -237,7 +237,7 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
             if(inside_pipe) exit(0);
             return;
         }
-        else if(cmd_tokens[1]=='-a'){
+        else if(cmd_tokens[1]=="-a"){
             string history_file=cmd_tokens[2];
             HIST_ENTRY **list = history_list();
             if(list){
