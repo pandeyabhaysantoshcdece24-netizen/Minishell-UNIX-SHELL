@@ -17,7 +17,7 @@ using namespace std;
 
 vector<string> completion_candidates;
 static int history_synced_count = 0;
-
+static int next_job_number = 1;
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
 
@@ -344,6 +344,7 @@ int main() {
             continue;
         }
 
+        
         // 1. CHANGER: Identify if a pipeline exists and parse all pipeline segments
         bool has_pipe = false;
         vector<vector<string>> commands;
@@ -475,6 +476,14 @@ int main() {
         if (tokens.empty()) {
             continue;
         }
+        bool is_background=false;
+        if(tokens.back=="&"){
+            is_background=true;
+            tokens.pop_back();
+        }
+        if(tokens.empty()){
+            continue;
+        }
 
         int saved_stdout = -1;
         if (do_redirect_out) {
@@ -525,9 +534,19 @@ int main() {
             pid_t pid = fork();
             if (pid == 0) {
                 run_command_node(tokens, true);
-            } else {
-                int status;
-                waitpid(pid, &status, 0);
+            } 
+            else if (pid < 0) {
+                perror("fork failed");}
+            else {
+                if(is_background){
+                    cout<<"["<<next_job_number<<"]"<<pid<<endl;
+                    next_job_number++;
+                }
+                else{
+                    int status;
+                    waitpid(pid, &status, 0);
+                }
+                
             }
         }
 
