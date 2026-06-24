@@ -223,19 +223,14 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         if (inside_pipe) exit(0);
         return;
     }
-    else if(command=="history"){
-        HISTORY_STATE *state = history_get_history_state();
-        if(state){
-            for(int i=0;i<state->length;i++){
-                HIST_ENTRY *entry = history_get(state->history_base + i);
-                if (entry) {
-                        // Formatting matches typical shell output: right-aligned index spacing
-                    cout << "    " << (i + 1) << "  " << entry->line << endl;
+    else if (command == "history") {
+        HIST_ENTRY **list = history_list();
+        if (list) {
+            for (int i = 0; list[i] != nullptr; i++) {
+                cout << "    " << (i + 1) << "  " << list[i]->line << endl;
                 }
-            }
-            free(state);
         }
-        if(inside_pipe) exit (0);
+        if (inside_pipe) exit(0);
         return;
     }
     else if (command == "echo") {
