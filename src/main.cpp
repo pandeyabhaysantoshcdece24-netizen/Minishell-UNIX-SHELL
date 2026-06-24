@@ -29,6 +29,7 @@ char* command_generator(const char* text, int state) {
         completion_candidates.push_back("pwd");
         completion_candidates.push_back("cd");
         completion_candidates.push_back("type");
+        completion_candidates.push_back("history");
 
         char* path_env = getenv("PATH");
         if (path_env) {
@@ -199,7 +200,7 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
     }
     else if (command == "type") {
         string val = (cmd_tokens.size() > 1) ? cmd_tokens[1] : "";
-        if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd") {
+        if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd"||val=="history") {
             cout << val << " is a shell builtin" << endl;
         }
         else {
