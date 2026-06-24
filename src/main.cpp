@@ -224,11 +224,19 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "history") {
-    if(cmd_tokens.size()>2&& cmd_tokens[1]=="-r"){
-        string history_file=cmd_tokens[2];
-        read_history(history_file.c_str());
-        if(inside_pipe) exit (0);
-        return;
+    if(cmd_tokens.size()>2){
+        if(cmd_tokens[1]=="-r"){
+            string history_file=cmd_tokens[2];
+            read_history(history_file.c_str());
+            if(inside_pipe) exit (0);
+            return;
+        }
+        else if(cmd_tokens[1]=="-w"){
+            string history_file=cmd_tokens[2];
+            write_history(history_file.c_str());
+            if(inside_pipe) exit(0);
+            return;
+        }
     }
     HIST_ENTRY **list = history_list();
     if (list) {
