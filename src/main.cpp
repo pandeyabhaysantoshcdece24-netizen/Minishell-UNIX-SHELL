@@ -16,6 +16,7 @@
 using namespace std;
 
 vector<string> completion_candidates;
+static int history_synced_count = 0;
 
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
