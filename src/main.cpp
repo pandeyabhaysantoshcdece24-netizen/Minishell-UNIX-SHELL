@@ -135,6 +135,16 @@ vector<string> parse_arguments(const string &input_str) {
 
     return tokens;
 }
+bool split_pipeline(const vector<string>&tokens,vector<string>&cmd1,vector<string>&cmd2){
+    for(size_t i=0;i<tokens.size();i++){
+        if(tokens[i]=="|"){
+            cmd1.assign(tokens.begin(),tokens.begin()+i);
+            cmd2.assign(tokens.begin()+i+1,tokens.end());
+            return true;
+        }
+    }
+    return false;
+}
 
 int main() {
     rl_attempted_completion_function = my_completion;
@@ -327,21 +337,71 @@ int main() {
             cout << endl;
         }
         else{
-            vector<char*>args;
-            for(string &p:tokens){
-                args.push_back((char*)p.c_str());
-            }
-            args.push_back(NULL);
-            
-            pid_t pi=fork();
-            if(pi==0){
-                execvp(args[0],args.data());
-                cerr<<tokens[0]<<": command not found"<<endl;
-                exit(1);
-            }
-            else if(pi>0){
-                waitpid(pi,NULL,0);
-            }
+            vector<string> cmd1, cmd2;
+    
+    // Check if the user typed a pipe symbol
+    if (split_pipeline(tokens, cmd1, cmd2)) {
+        
+        int pipe_fds[2];
+        if (pipe(pipe_fds) == -1) {
+            perror("pipe failed");
+            continue;
+        }
+
+        pid_t pid1 = fork();
+        if (pid1 == 0) {
+            // Child 1: Connect stdout to the write-end of the pipe
+            dup2(pipe_fds[1], STDOUT_FILENO);
+            close(pipe_fds[0]); 
+            close(pipe_fds[1]); 
+
+            vector<char*> args1;
+            for (auto& s : cmd1) args1.push_back(&s[0]);
+            args1.push_back(nullptr);
+
+            execvp(args1[0], args1.data());
+            perror("execvp cmd1 failed");
+            exit(1);
+        }
+
+        pid_t pid2 = fork();
+        if (pid2 == 0) {
+            // Child 2: Connect stdin to the read-end of the pipe
+            dup2(pipe_fds[0], STDIN_FILENO);
+            close(pipe_fds[1]);
+            close(pipe_fds[0]); 
+
+            vector<char*> args2;
+            for (auto& s : cmd2) args2.push_back(&s[0]);
+            args2.push_back(nullptr);
+
+            execvp(args2[0], args2.data());
+            perror("execvp cmd2 failed");
+            exit(1);
+        }
+
+        close(pipe_fds[0]);
+        close(pipe_fds[1]);
+
+        int status;
+        waitpid(pid1, &status, 0);
+        waitpid(pid2, &status, 0);
+    } 
+    else {
+        // --- YOUR ORIGINAL SINGLE COMMAND CODE ---
+        // If there is no '|', just run your old fork() + execvp() code here!
+        pid_t pid = fork();
+        if (pid == 0) {
+            vector<char*> args;
+            for (auto& s : tokens) args.push_back(&s[0]);
+            args.push_back(nullptr);
+            execvp(args[0], args.data());
+            perror("execvp failed");
+            exit(1);
+        }
+        int status;
+        waitpid(pid, &status, 0);
+    }
         }
 
         // Clean up and restore stream settings for the next user input sequence
