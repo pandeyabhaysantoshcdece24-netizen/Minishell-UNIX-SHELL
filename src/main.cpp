@@ -172,6 +172,10 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         if (inside_pipe) exit(0);
         return;
     }
+    else if (command == "jobs") {
+        if (inside_pipe) exit(0);
+        return;
+    }
     else if (command == "cd") {
         string ans = (cmd_tokens.size() > 1) ? cmd_tokens[1] : "";
         if (ans == "~") {
@@ -205,7 +209,7 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
     }
     else if (command == "type") {
         string val = (cmd_tokens.size() > 1) ? cmd_tokens[1] : "";
-        if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd"||val=="history") {
+        if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd"||val=="history"||val=="jobs") {
             cout << val << " is a shell builtin" << endl;
         }
         else {
@@ -515,7 +519,7 @@ int main() {
         }
 
         string cmd_name = tokens[0];
-        if (cmd_name == "exit" || cmd_name == "cd" || cmd_name == "pwd" || cmd_name == "type" || cmd_name == "echo"|| cmd_name=="history") {
+        if (cmd_name == "exit" || cmd_name == "cd" || cmd_name == "pwd" || cmd_name == "type" || cmd_name == "echo"|| cmd_name=="history"||cmd_name=="jobs") {
             run_command_node(tokens, false);
         } else {
             pid_t pid = fork();
