@@ -237,6 +237,23 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
             if(inside_pipe) exit(0);
             return;
         }
+        else if(cmd_tokens[1]=='-a'){
+            string history_file=cmd_tokens[2];
+            HIST_ENTRY **list = history_list();
+            if(list){
+                int total_entries=0;
+                while(list[total_entries]!=nullptr){
+                    total_entries++;
+                }
+                int new_elements = total_entries - history_synced_count;
+                if (new_elements > 0) {
+                    append_history(new_elements, history_file.c_str());
+                }
+                history_synced_count = total_entries;
+            }
+            if (inside_pipe) exit(0);
+            return;
+        }
     }
     HIST_ENTRY **list = history_list();
     if (list) {
