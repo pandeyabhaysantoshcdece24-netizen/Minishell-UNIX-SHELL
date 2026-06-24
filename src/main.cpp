@@ -1,4 +1,9 @@
-#include <bits/stdc++.h>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <algorithm>
+#include <array>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <libgen.h>
@@ -231,7 +236,6 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         args.push_back(const_cast<char*>(str.c_str()));
     }
     args.push_back(nullptr);
-    
     execvp(args[0], args.data());
     cerr << args[0] << ": command not found" << endl;
     exit(1);
@@ -376,7 +380,18 @@ int main() {
             close(fd_err);
         }
 
-        run_command_node(tokens, false);
+        string cmd_name = tokens[0];
+        if (cmd_name == "exit" || cmd_name == "cd" || cmd_name == "pwd" || cmd_name == "type" || cmd_name == "echo") {
+            run_command_node(tokens, false);
+        } else {
+            pid_t pid = fork();
+            if (pid == 0) {
+                run_command_node(tokens, true);
+            } else {
+                int status;
+                waitpid(pid, &status, 0);
+            }
+        }
 
         if (do_redirect_out) {
             dup2(saved_stdout, STDOUT_FILENO);
