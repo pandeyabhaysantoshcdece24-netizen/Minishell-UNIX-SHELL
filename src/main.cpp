@@ -1,5 +1,9 @@
-```cpp
-#include <bits/stdc++.h>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <sstream>
+#include <algorithm>
+#include <array>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <libgen.h>
