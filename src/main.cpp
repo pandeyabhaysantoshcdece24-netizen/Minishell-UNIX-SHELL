@@ -224,7 +224,7 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "history") {
-    if(cmd_token[s].size()>2&& cmd_tokens[1]=="-r"){
+    if(cmd_tokens.size()>2&& cmd_tokens[1]=="-r"){
         string history_file=cmd_tokens[2];
         read_history(history_file.c_str());
         if(inside_pipe) exit (0);
