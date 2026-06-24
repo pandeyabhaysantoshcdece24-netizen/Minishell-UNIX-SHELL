@@ -1,3 +1,4 @@
+```cpp
 #include <bits/stdc++.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -148,6 +149,92 @@ bool split_pipeline(const vector<string>& tokens, vector<string>& cmd1, vector<s
     return false;
 }
 
+void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
+    string command = cmd_tokens[0];
+
+    if (command == "exit") {
+        exit(0); 
+    }
+    else if (command == "pwd") {
+        char ans[5000];
+        getcwd(ans, sizeof(ans));
+        cout << ans << endl;
+        if (inside_pipe) exit(0);
+        return;
+    }
+    else if (command == "cd") {
+        string ans = (cmd_tokens.size() > 1) ? cmd_tokens[1] : "";
+        if (ans == "~") {
+            ans = getenv("HOME");
+        }
+        if (ans[0] == '/') {
+            if (chdir(ans.c_str()) != 0) {
+                cerr << "cd: " << ans << ": No such file or directory" << endl;
+            }
+        }
+        else {
+            char add[5000];
+            getcwd(add, sizeof(add));
+            string cur = add;
+            if (ans.substr(0, 2) == "./") {
+                string ans1 = cur + ans.substr(1);
+                if (chdir(ans1.c_str()) != 0) {
+                    cerr << "cd: " << ans1 << ": No such file or directory" << endl;
+                }
+            }
+            else {
+                for (size_t i = 0; i < ans.size(); i++) {
+                    if (ans[i] == '/') {
+                        chdir("..");
+                    }
+                }
+            }
+        }
+        if (inside_pipe) exit(0);
+        return;
+    }
+    else if (command == "type") {
+        string val = (cmd_tokens.size() > 1) ? cmd_tokens[1] : "";
+        if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd") {
+            cout << val << " is a shell builtin" << endl;
+        }
+        else {
+            string path = getenv("PATH");
+            stringstream ss(path);
+            string dir;
+            int found = 0;
+            while (getline(ss, dir, ':')) {
+                string ans = dir + '/' + val;
+                if (access(ans.c_str(), X_OK) == 0) {
+                    cout << val << " is " << ans << endl;
+                    found = 1;
+                    break;
+                }
+            }
+            if (!found) {
+                cout << val << ": not found" << endl;
+            }
+        }
+        if (inside_pipe) exit(0);
+        return;
+    }
+    else if (command == "echo") {
+        for (size_t i = 1; i < cmd_tokens.size(); ++i) {
+            cout << cmd_tokens[i] << (i + 1 < cmd_tokens.size() ? " " : "");
+        }
+        cout << endl;
+        if (inside_pipe) exit(0);
+        return;
+    }
+
+    vector<char*> args;
+    for (auto& str : cmd_tokens) args.push_back(&str[0]);
+    args.push_back(nullptr);
+    execvp(args[0], args.data());
+    cerr << args[0] << ": command not found" << endl;
+    exit(1);
+}
+
 int main() {
     rl_attempted_completion_function = my_completion;
     while (1) {
@@ -176,28 +263,7 @@ int main() {
                 dup2(pipe_fds[1], STDOUT_FILENO);
                 close(pipe_fds[0]); 
                 close(pipe_fds[1]); 
-
-                string command = cmd1[0];
-                if (command == "echo") {
-                    for (size_t i = 1; i < cmd1.size(); ++i) {
-                        cout << cmd1[i] << (i + 1 < cmd1.size() ? " " : "");
-                    }
-                    cout << endl;
-                    exit(0);
-                } else if (command == "pwd") {
-                    char ans[5000];
-                    getcwd(ans, sizeof(ans));
-                    cout << ans << endl;
-                    exit(0);
-                }
-
-                vector<char*> args1;
-                for (auto& str : cmd1) args1.push_back(&str[0]);
-                args1.push_back(nullptr);
-
-                execvp(args1[0], args1.data());
-                cerr << args1[0] << ": command not found" << endl;
-                exit(1);
+                run_command_node(cmd1, true);
             }
 
             pid_t pid2 = fork();
@@ -205,14 +271,7 @@ int main() {
                 dup2(pipe_fds[0], STDIN_FILENO);
                 close(pipe_fds[1]);
                 close(pipe_fds[0]); 
-
-                vector<char*> args2;
-                for (auto& str : cmd2) args2.push_back(&str[0]);
-                args2.push_back(nullptr);
-
-                execvp(args2[0], args2.data());
-                cerr << args2[0] << ": command not found" << endl;
-                exit(1);
+                run_command_node(cmd2, true);
             }
 
             close(pipe_fds[0]);
@@ -276,7 +335,6 @@ int main() {
         int saved_stdout = -1;
         if (do_redirect_out) {
             saved_stdout = dup(STDOUT_FILENO);
-            
             int flags = O_WRONLY | O_CREAT;
             if (append_out) {
                 flags |= O_APPEND;
@@ -296,12 +354,10 @@ int main() {
         int saved_stderr = -1;
         if (do_redirect_err) {
             saved_stderr = dup(STDERR_FILENO);
-
             int err_flags = O_WRONLY | O_CREAT;
             if (append_err) {
                 err_flags |= O_APPEND;
-            }
-            else {
+            } else {
                 err_flags |= O_TRUNC;
             }
 
@@ -318,95 +374,7 @@ int main() {
             close(fd_err);
         }
 
-        string command = tokens[0];
-
-        if (command == "exit") {
-            if (do_redirect_out) {
-                dup2(saved_stdout, STDOUT_FILENO);
-                close(saved_stdout);
-            }
-            if (do_redirect_err) {
-                dup2(saved_stderr, STDERR_FILENO);
-                close(saved_stderr);
-            }
-            break;
-        }
-        else if (command == "pwd") {
-            char ans[5000];
-            getcwd(ans, sizeof(ans));
-            cout << ans << endl;
-        }
-        else if (command == "cd") {
-            string ans = (tokens.size() > 1) ? tokens[1] : "";
-            if (ans == "~") {
-                ans = getenv("HOME");
-            }
-            if (ans[0] == '/') {
-                if (chdir(ans.c_str()) != 0) {
-                    cerr << "cd: " << ans << ": No such file or directory" << endl;
-                }
-            }
-            else {
-                char add[5000];
-                getcwd(add, sizeof(add));
-                string cur = add;
-                if (ans.substr(0, 2) == "./") {
-                    string ans1 = cur + ans.substr(1);
-                    if (chdir(ans1.c_str()) != 0) {
-                        cerr << "cd: " << ans1 << ": No such file or directory" << endl;
-                    }
-                }
-                else {
-                    for (size_t i = 0; i < ans.size(); i++) {
-                        if (ans[i] == '/') {
-                            chdir("..");
-                        }
-                    }
-                }
-            }
-        }
-        else if (command == "type") {
-            string val = (tokens.size() > 1) ? tokens[1] : "";
-            if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd") {
-                cout << val << " is a shell builtin" << endl;
-            }
-            else {
-                string path = getenv("PATH");
-                stringstream ss(path);
-                string dir;
-                int found = 0;
-                while (getline(ss, dir, ':')) {
-                    string ans = dir + '/' + val;
-                    if (access(ans.c_str(), X_OK) == 0) {
-                        cout << val << " is " << ans << endl;
-                        found = 1;
-                        break;
-                    }
-                }
-                if (!found) {
-                    cout << val << ": not found" << endl;
-                }
-            }
-        }
-        else if (command == "echo") {
-            for (size_t i = 1; i < tokens.size(); ++i) {
-                cout << tokens[i] << (i + 1 < tokens.size() ? " " : "");
-            }
-            cout << endl;
-        }
-        else {
-            pid_t pid = fork();
-            if (pid == 0) {
-                vector<char*> args;
-                for (auto& str : tokens) args.push_back(&str[0]);
-                args.push_back(nullptr);
-                execvp(args[0], args.data());
-                cerr << args[0] << ": command not found" << endl;
-                exit(1);
-            }
-            int status;
-            waitpid(pid, &status, 0);
-        }
+        run_command_node(tokens, false);
 
         if (do_redirect_out) {
             dup2(saved_stdout, STDOUT_FILENO);
@@ -420,3 +388,5 @@ int main() {
 
     return 0;
 }
+
+```
