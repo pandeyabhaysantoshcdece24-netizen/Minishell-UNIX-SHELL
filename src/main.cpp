@@ -7,9 +7,10 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 #include <dirent.h>
+
 using namespace std;
 
-vector<string>completion_candidates;
+vector<string> completion_candidates;
 
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
@@ -64,9 +65,9 @@ char* command_generator(const char* text, int state) {
 }
 
 char** my_completion(const char* text, int start, int end) {
-    if(start==0){
-        rl_attempted_completion_over=1;
-        return rl_completion_matches(text,command_generator);
+    if (start == 0) {
+        rl_attempted_completion_over = 1;
+        return rl_completion_matches(text, command_generator);
     }
     rl_attempted_completion_over = 0; 
     return NULL;
@@ -135,11 +136,12 @@ vector<string> parse_arguments(const string &input_str) {
 
     return tokens;
 }
-bool split_pipeline(const vector<string>&tokens,vector<string>&cmd1,vector<string>&cmd2){
-    for(size_t i=0;i<tokens.size();i++){
-        if(tokens[i]=="|"){
-            cmd1.assign(tokens.begin(),tokens.begin()+i);
-            cmd2.assign(tokens.begin()+i+1,tokens.end());
+
+bool split_pipeline(const vector<string>& tokens, vector<string>& cmd1, vector<string>& cmd2) {
+    for (size_t i = 0; i < tokens.size(); i++) {
+        if (tokens[i] == "|") {
+            cmd1.assign(tokens.begin(), tokens.begin() + i);
+            cmd2.assign(tokens.begin() + i + 1, tokens.end());
             return true;
         }
     }
@@ -148,9 +150,9 @@ bool split_pipeline(const vector<string>&tokens,vector<string>&cmd1,vector<strin
 
 int main() {
     rl_attempted_completion_function = my_completion;
-    while(1){
-        char*input =readline("$ ");
-        if(!input){
+    while (1) {
+        char* input = readline("$ ");
+        if (!input) {
             break;
         }
         string s(input);
@@ -161,21 +163,81 @@ int main() {
             continue;
         }
 
+        vector<string> cmd1, cmd2;
+        if (split_pipeline(tokens, cmd1, cmd2)) {
+            int pipe_fds[2];
+            if (pipe(pipe_fds) == -1) {
+                perror("pipe failed");
+                continue;
+            }
+
+            pid_t pid1 = fork();
+            if (pid1 == 0) {
+                dup2(pipe_fds[1], STDOUT_FILENO);
+                close(pipe_fds[0]); 
+                close(pipe_fds[1]); 
+
+                string command = cmd1[0];
+                if (command == "echo") {
+                    for (size_t i = 1; i < cmd1.size(); ++i) {
+                        cout << cmd1[i] << (i + 1 < cmd1.size() ? " " : "");
+                    }
+                    cout << endl;
+                    exit(0);
+                } else if (command == "pwd") {
+                    char ans[5000];
+                    getcwd(ans, sizeof(ans));
+                    cout << ans << endl;
+                    exit(0);
+                }
+
+                vector<char*> args1;
+                for (auto& str : cmd1) args1.push_back(&str[0]);
+                args1.push_back(nullptr);
+
+                execvp(args1[0], args1.data());
+                cerr << args1[0] << ": command not found" << endl;
+                exit(1);
+            }
+
+            pid_t pid2 = fork();
+            if (pid2 == 0) {
+                dup2(pipe_fds[0], STDIN_FILENO);
+                close(pipe_fds[1]);
+                close(pipe_fds[0]); 
+
+                vector<char*> args2;
+                for (auto& str : cmd2) args2.push_back(&str[0]);
+                args2.push_back(nullptr);
+
+                execvp(args2[0], args2.data());
+                cerr << args2[0] << ": command not found" << endl;
+                exit(1);
+            }
+
+            close(pipe_fds[0]);
+            close(pipe_fds[1]);
+
+            int status;
+            waitpid(pid1, &status, 0);
+            waitpid(pid2, &status, 0);
+            continue;
+        }
+
         string redirect_out_file = "";
         string redirect_err_file = "";
         bool do_redirect_out = false;
         bool do_redirect_err = false;
         bool append_out = false; 
-        bool append_err=false;
+        bool append_err = false;
         
-        // Parse out any redirection commands dynamically
         for (size_t i = 0; i < tokens.size(); ++i) {
             if (tokens[i] == ">>" || tokens[i] == "1>>") {
                 if (i + 1 < tokens.size()) {
                     redirect_out_file = tokens[i + 1];
                     tokens.erase(tokens.begin() + i, tokens.end());
                     do_redirect_out = true;
-                    append_out = true; // Flagged for appending!
+                    append_out = true; 
                     break;
                 }
             }
@@ -184,7 +246,7 @@ int main() {
                     redirect_out_file = tokens[i + 1];
                     tokens.erase(tokens.begin() + i, tokens.end());
                     do_redirect_out = true;
-                    append_out = false; // Flagged for regular overwriting
+                    append_out = false; 
                     break;
                 }
             }
@@ -197,11 +259,11 @@ int main() {
                 }
             }
             else if (tokens[i] == "2>>") {
-                if (i+1<tokens.size()){
-                    redirect_err_file=tokens[i+1];
-                    tokens.erase(tokens.begin()+i,tokens.end());
-                    do_redirect_err=true;
-                    append_err=true;
+                if (i + 1 < tokens.size()) {
+                    redirect_err_file = tokens[i + 1];
+                    tokens.erase(tokens.begin() + i, tokens.end());
+                    do_redirect_err = true;
+                    append_err = true;
                     break;
                 }
             }
@@ -211,12 +273,10 @@ int main() {
             continue;
         }
 
-        // Apply Standard Output (stdout) Redirection
         int saved_stdout = -1;
         if (do_redirect_out) {
             saved_stdout = dup(STDOUT_FILENO);
             
-            // Choose file open flags conditionally based on append_out
             int flags = O_WRONLY | O_CREAT;
             if (append_out) {
                 flags |= O_APPEND;
@@ -233,17 +293,16 @@ int main() {
             close(fd_out);
         }
 
-        // Apply Standard Error (stderr) Redirection
         int saved_stderr = -1;
         if (do_redirect_err) {
             saved_stderr = dup(STDERR_FILENO);
 
-            int err_flags=O_WRONLY|O_CREAT;
-            if(append_err){
-                err_flags|=O_APPEND;
+            int err_flags = O_WRONLY | O_CREAT;
+            if (append_err) {
+                err_flags |= O_APPEND;
             }
-            else{
-                err_flags|=O_TRUNC;
+            else {
+                err_flags |= O_TRUNC;
             }
 
             int fd_err = open(redirect_err_file.c_str(), err_flags, 0644);
@@ -261,7 +320,7 @@ int main() {
 
         string command = tokens[0];
 
-        if(command == "exit"){
+        if (command == "exit") {
             if (do_redirect_out) {
                 dup2(saved_stdout, STDOUT_FILENO);
                 close(saved_stdout);
@@ -272,139 +331,83 @@ int main() {
             }
             break;
         }
-        else if(command == "pwd"){
+        else if (command == "pwd") {
             char ans[5000];
-            getcwd(ans,sizeof(ans));
-            cout<<ans<<endl;
+            getcwd(ans, sizeof(ans));
+            cout << ans << endl;
         }
-        else if(command == "cd"){
+        else if (command == "cd") {
             string ans = (tokens.size() > 1) ? tokens[1] : "";
             if (ans == "~") {
                 ans = getenv("HOME");
             }
-            if(ans[0]=='/'){
-                if(chdir(ans.c_str())!=0) {
-                    cerr<<"cd: "<<ans<<": No such file or directory"<<endl;
+            if (ans[0] == '/') {
+                if (chdir(ans.c_str()) != 0) {
+                    cerr << "cd: " << ans << ": No such file or directory" << endl;
                 }
             }
-            else{
+            else {
                 char add[5000];
-                getcwd(add,sizeof(add));
-                string cur=add;
-                if(ans.substr(0,2)=="./"){
-                    string ans1=cur+ans.substr(1);
-                    if(chdir(ans1.c_str())!=0){
-                        cerr<<"cd: "<<ans1<<": No such file or directory"<<endl;
+                getcwd(add, sizeof(add));
+                string cur = add;
+                if (ans.substr(0, 2) == "./") {
+                    string ans1 = cur + ans.substr(1);
+                    if (chdir(ans1.c_str()) != 0) {
+                        cerr << "cd: " << ans1 << ": No such file or directory" << endl;
                     }
                 }
-                else{
-                    int cnt=0;
-                    for(int i=0;i<ans.size();i++){
-                        if(ans[i]=='/'){
+                else {
+                    for (size_t i = 0; i < ans.size(); i++) {
+                        if (ans[i] == '/') {
                             chdir("..");
                         }
                     }
                 }
             }
         }
-        else if(command == "type"){
+        else if (command == "type") {
             string val = (tokens.size() > 1) ? tokens[1] : "";
-            if(val=="type"||val=="exit"||val=="echo"||val=="pwd"||val=="cd"){
-                cout<<val<<" is a shell builtin"<<endl;
+            if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd") {
+                cout << val << " is a shell builtin" << endl;
             }
-            else{
-                string path=getenv("PATH");
+            else {
+                string path = getenv("PATH");
                 stringstream ss(path);
                 string dir;
-                int found=0;
-                while(getline(ss,dir,':')){
-                    string ans=dir+'/'+val;
-                    if(access(ans.c_str(),X_OK)==0){
-                        cout<<val<<" is "<<ans<<endl;
-                        found=1;
+                int found = 0;
+                while (getline(ss, dir, ':')) {
+                    string ans = dir + '/' + val;
+                    if (access(ans.c_str(), X_OK) == 0) {
+                        cout << val << " is " << ans << endl;
+                        found = 1;
                         break;
                     }
                 }
-                if(!found){
-                    cout<<val<<": not found"<<endl;
+                if (!found) {
+                    cout << val << ": not found" << endl;
                 }
             }
         }
-        else if(command == "echo"){
-            for(size_t i = 1; i < tokens.size(); ++i) {
+        else if (command == "echo") {
+            for (size_t i = 1; i < tokens.size(); ++i) {
                 cout << tokens[i] << (i + 1 < tokens.size() ? " " : "");
             }
             cout << endl;
         }
-        else{
-            vector<string> cmd1, cmd2;
-    
-    // Check if the user typed a pipe symbol
-    if (split_pipeline(tokens, cmd1, cmd2)) {
-        
-        int pipe_fds[2];
-        if (pipe(pipe_fds) == -1) {
-            perror("pipe failed");
-            continue;
+        else {
+            pid_t pid = fork();
+            if (pid == 0) {
+                vector<char*> args;
+                for (auto& str : tokens) args.push_back(&str[0]);
+                args.push_back(nullptr);
+                execvp(args[0], args.data());
+                cerr << args[0] << ": command not found" << endl;
+                exit(1);
+            }
+            int status;
+            waitpid(pid, &status, 0);
         }
 
-        pid_t pid1 = fork();
-        if (pid1 == 0) {
-            // Child 1: Connect stdout to the write-end of the pipe
-            dup2(pipe_fds[1], STDOUT_FILENO);
-            close(pipe_fds[0]); 
-            close(pipe_fds[1]); 
-
-            vector<char*> args1;
-            for (auto& s : cmd1) args1.push_back(&s[0]);
-            args1.push_back(nullptr);
-
-            execvp(args1[0], args1.data());
-            perror("execvp cmd1 failed");
-            exit(1);
-        }
-
-        pid_t pid2 = fork();
-        if (pid2 == 0) {
-            // Child 2: Connect stdin to the read-end of the pipe
-            dup2(pipe_fds[0], STDIN_FILENO);
-            close(pipe_fds[1]);
-            close(pipe_fds[0]); 
-
-            vector<char*> args2;
-            for (auto& s : cmd2) args2.push_back(&s[0]);
-            args2.push_back(nullptr);
-
-            execvp(args2[0], args2.data());
-            perror("execvp cmd2 failed");
-            exit(1);
-        }
-
-        close(pipe_fds[0]);
-        close(pipe_fds[1]);
-
-        int status;
-        waitpid(pid1, &status, 0);
-        waitpid(pid2, &status, 0);
-    } 
-    else {
-        // --- YOUR ORIGINAL SINGLE COMMAND CODE ---
-        // If there is no '|', just run your old fork() + execvp() code here!
-        pid_t pid = fork();
-        if (pid == 0) {
-            vector<char*> args;
-            for (auto& s : tokens) args.push_back(&s[0]);
-            args.push_back(nullptr);
-            execvp(args[0], args.data());
-            perror("execvp failed");
-            exit(1);
-        }
-        int status;
-        waitpid(pid, &status, 0);
-    }
-        }
-
-        // Clean up and restore stream settings for the next user input sequence
         if (do_redirect_out) {
             dup2(saved_stdout, STDOUT_FILENO);
             close(saved_stdout);
