@@ -539,7 +539,7 @@ int main() {
                 perror("fork failed");}
             else {
                 if(is_background){
-                    cout<<"["<<next_job_number<<"]"<<pid<<endl;
+                    cout<<"["<<next_job_number<<"] "<<pid<<endl;
                     next_job_number++;
                 }
                 else{
