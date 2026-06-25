@@ -190,7 +190,7 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
                 marker='-';
             }
             string status_padding = "                 ";
-            cout << "[" << active_jobs[i].job_num << "]"<<marker<<" "<< 
+            cout << "[" << active_jobs[i].job_num << "]" << marker << "  " 
                  << "Running" << status_padding 
                  << active_jobs[i].command << endl;
         }
