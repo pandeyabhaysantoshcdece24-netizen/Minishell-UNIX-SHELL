@@ -18,6 +18,7 @@ using namespace std;
 vector<string> completion_candidates;
 static int history_synced_count = 0;
 static int next_job_number = 1;
+static vector<BackgroundJob> active_jobs;
 
 struct BackgroundJob{
     int job_num;
