@@ -289,6 +289,51 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         if (inside_pipe) exit(0);
         return;
     }
+    else if (command == "fg" || command == "bg") {
+        if (cmd_tokens.size() < 2) {
+            cerr << command << ": current: no such job" << endl;
+            if (inside_pipe) exit(0);
+            return;
+        }
+
+        // 1. Parse target job number (e.g., "fg 2" or "fg %2" if it has a percent sign)
+        string job_str = cmd_tokens[1];
+        if (job_str[0] == '%') job_str = job_str.substr(1);
+        int target_job = stoi(job_str);
+
+        // 2. Linear search to find the job in our global vector
+        for (auto it = active_jobs.begin(); it != active_jobs.end(); ++it) {
+            if (it->job_num == target_job) {
+                // Wake up the process using a standard Unix signal
+                kill(it->pid, SIGCONT);
+
+                if (command == "fg") {
+                    // Print the command name without the trailing '&' as bash does
+                    string clear_cmd = it->command;
+                    if (clear_cmd.size() >= 2 && clear_cmd.substr(clear_cmd.size() - 2) == " &") {
+                        clear_cmd = clear_cmd.substr(0, clear_cmd.size() - 2);
+                    }
+                    cout << clear_cmd << endl;
+
+                    // Synchronously block the shell loop until this process completes
+                    int status;
+                    waitpid(it->pid, &status, 0);
+
+                    // Since it finished in the foreground, erase it from our tracking vector
+                    active_jobs.erase(it);
+                } else {
+                    // For bg: Just print the job info and let it run asynchronously
+                    cout << "[" << it->job_num << "]+ " << it->command << endl;
+                }
+                
+                if (inside_pipe) exit(0);
+                return;
+            }
+        }
+        cerr << command << ": job not found: " << cmd_tokens[1] << endl;
+        if (inside_pipe) exit(0);
+        return;
+    }
     else if (command == "type") {
         string val = (cmd_tokens.size() > 1) ? cmd_tokens[1] : "";
         if (val == "type" || val == "exit" || val == "echo" || val == "pwd" || val == "cd"||val=="history"||val=="jobs") {
