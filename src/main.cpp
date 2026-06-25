@@ -25,6 +25,48 @@ vector<string> completion_candidates;
 static int history_synced_count = 0;
 static int next_job_number = 1;
 static vector<BackgroundJob> active_jobs;
+void reap_background_jobs(){
+    size_t total_jobs=active_jobs.size();
+    if(total_jobs==0){
+        return ;
+    }
+    vector<BackgroundJob> remaining_jobs;
+    size_t total_jobs = active_jobs.size();
+    if (total_jobs == 0) return;
+
+    vector<BackgroundJob> remaining_jobs;
+
+    for (size_t i = 0; i < total_jobs; i++) {
+        auto& job = active_jobs[i];
+        
+        int status;
+        pid_t result = waitpid(job.pid, &status, WNOHANG);
+
+        if (result > 0) {
+            // Job just exited! Format and print the "Done" line immediately.
+            string current_status = "Done";
+            
+            if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
+                job.command = job.command.substr(0, job.command.size() - 2);
+            }
+
+            char marker = ' '; 
+            if (i == total_jobs - 1) marker = '+';
+            else if (i == total_jobs - 2) marker = '-';
+
+            int spaces_needed = 24 - current_status.length();
+            string status_padding(spaces_needed, ' ');
+
+            cout << "[" << job.job_num << "]" << marker << "  " 
+                 << current_status << status_padding 
+                 << job.command << endl;
+        } else {
+            // Process still running, keep tracking it
+            remaining_jobs.push_back(job);
+        }
+    }
+    active_jobs = remaining_jobs;
+}
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
 
@@ -181,21 +223,8 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
     }
     else if (command == "jobs") {
         size_t total_jobs=active_jobs.size();
-        vector<BackgroundJob> remaining_jobs;
-        for(int i=0;i<total_jobs;i++){
-            auto& job=active_jobs[i];
-            int status;
-            pid_t result = waitpid(job.pid, &status, WNOHANG);
-            string current_status="Running";
-            if(result>0){
-                current_status = "Done";
-                if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
-                    job.command = job.command.substr(0, job.command.size() - 2);
-                }
-            }
-            else{
-                remaining_jobs.push_back(job);
-            }
+        reap_background_jobs();
+        for(int i=0;i<total_jobs;i++){  
             char marker=' ';
             if(i==(total_jobs-1)){
                 marker='+';
@@ -203,11 +232,10 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
             if(i==(total_jobs-2)){
                 marker='-';
             }
-            int spaces_needed = 24 - current_status.length();
             string status_padding = "                 ";
-            cout << "[" << job.job_num << "]" << marker << "  " 
-                 << current_status << status_padding 
-                 << job.command << endl;
+            cout << "[" << active_jobs[i].job_num << "]" << marker << "  " 
+                 << "Running" << status_padding 
+                 << active_jobs[i].command << endl;
         }
         active_jobs=remaining_jobs;
         if (inside_pipe) exit(0);
@@ -366,6 +394,7 @@ int main() {
         }
     }
     while (1) {
+        reap_background_jobs();
         char* input = readline("$ ");
         if (!input) {
             break;
