@@ -25,12 +25,7 @@ vector<string> completion_candidates;
 static int history_synced_count = 0;
 static int next_job_number = 1;
 static vector<BackgroundJob> active_jobs;
-void reap_background_jobs(){
-    size_t total_jobs=active_jobs.size();
-    if(total_jobs==0){
-        return ;
-    }
-    vector<BackgroundJob> remaining_jobs;
+void reap_background_jobs() {
     size_t total_jobs = active_jobs.size();
     if (total_jobs == 0) return;
 
@@ -43,9 +38,7 @@ void reap_background_jobs(){
         pid_t result = waitpid(job.pid, &status, WNOHANG);
 
         if (result > 0) {
-            // Job just exited! Format and print the "Done" line immediately.
             string current_status = "Done";
-            
             if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
                 job.command = job.command.substr(0, job.command.size() - 2);
             }
@@ -61,7 +54,6 @@ void reap_background_jobs(){
                  << current_status << status_padding 
                  << job.command << endl;
         } else {
-            // Process still running, keep tracking it
             remaining_jobs.push_back(job);
         }
     }
@@ -222,8 +214,9 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "jobs") {
-        size_t total_jobs=active_jobs.size();
         reap_background_jobs();
+        size_t total_jobs=active_jobs.size();
+        
         for(int i=0;i<total_jobs;i++){  
             char marker=' ';
             if(i==(total_jobs-1)){
@@ -237,7 +230,6 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
                  << "Running" << status_padding 
                  << active_jobs[i].command << endl;
         }
-        active_jobs=remaining_jobs;
         if (inside_pipe) exit(0);
         return;
     }
