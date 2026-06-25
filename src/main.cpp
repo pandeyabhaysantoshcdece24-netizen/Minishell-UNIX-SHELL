@@ -181,7 +181,21 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
     }
     else if (command == "jobs") {
         size_t total_jobs=active_jobs.size();
+        vector<BackgroundJob> remaining_jobs;
         for(int i=0;i<total_jobs;i++){
+            auto& job=active_jobs[i];
+            int status;
+            pid_t result = waitpid(job.pid, &status, WNOHANG);
+            string current_status="Running";
+            if(result>0){
+                current_status = "Done";
+                if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
+                    job.command = job.command.substr(0, job.command.size() - 2);
+                }
+            }
+            else{
+                remaining_jobs.push_back(job);
+            }
             char marker=' ';
             if(i==(total_jobs-1)){
                 marker='+';
@@ -189,11 +203,13 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
             if(i==(total_jobs-2)){
                 marker='-';
             }
+            int spaces_needed = 24 - current_status.length();
             string status_padding = "                 ";
-            cout << "[" << active_jobs[i].job_num << "]" << marker << "  " 
-                 << "Running" << status_padding 
-                 << active_jobs[i].command << endl;
+            cout << "[" << job.job_num << "]" << marker << "  " 
+                 << current_status << status_padding 
+                 << job.command << endl;
         }
+        active_jobs=remaining_jobs;
         if (inside_pipe) exit(0);
         return;
     }
