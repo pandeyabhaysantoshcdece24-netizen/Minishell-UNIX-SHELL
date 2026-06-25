@@ -621,17 +621,30 @@ int main() {
             else if (pid < 0) {
                 perror("fork failed");}
             else {
-                if(is_background){
-                    cout<<"["<<next_job_number<<"] "<<pid<<endl;
-                    string full_cmd="";
-                    for(size_t i=0;i<tokens.size();i++){
-                        full_cmd+=tokens[i]+(i + 1 < tokens.size() ? " " : "");
+                if (is_background) {
+                    if (active_jobs.empty()) {
+                        next_job_number = 1;
+                    } else {
+                        int max_num = 0;
+                        for (const auto& job : active_jobs) {
+                            if (job.job_num > max_num) {
+                                max_num = job.job_num;
+                            }
+                        }
+                        next_job_number = max_num + 1;
                     }
-                    full_cmd+=" &";
-                    BackgroundJob job={next_job_number,pid,full_cmd};
+                    // --------------------------------------------------
+
+                    cout << "[" << next_job_number << "] " << pid << endl;
+
+                    string full_cmd = "";
+                    for (size_t i = 0; i < tokens.size(); ++i) {
+                        full_cmd += tokens[i] + (i + 1 < tokens.size() ? " " : "");
+                    }
+                    full_cmd += " &";
+
+                    BackgroundJob job = {next_job_number, pid, full_cmd};
                     active_jobs.push_back(job);
-                    next_job_number++;
-                }
                 else{
                     int status;
                     waitpid(pid, &status, 0);
