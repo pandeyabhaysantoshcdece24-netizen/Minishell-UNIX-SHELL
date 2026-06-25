@@ -180,11 +180,19 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "jobs") {
-        for(const auto& job: active_jobs){
+        size_t total_jobs=active_jobs.size();
+        for(int i=0;i<total_jobs;i++){
+            char marker=' ';
+            if(i==(total_jobs-1)){
+                marker='+';
+            }
+            if(i==(total_jobs-2)){
+                marker='-';
+            }
             string status_padding = "                 ";
-            cout << "[" << job.job_num << "]+  " 
+            cout << "[" << job.job_num << "]"<<marker<<" "<< 
                  << "Running" << status_padding 
-                 << job.command << endl;
+                 << active_jobs[i].command << endl;
         }
         if (inside_pipe) exit(0);
         return;
