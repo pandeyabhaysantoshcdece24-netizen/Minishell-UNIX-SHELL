@@ -31,6 +31,7 @@ void reap_background_jobs() {
 
     vector<BackgroundJob> remaining_jobs;
 
+    // Phase 1: Only detect and print "Done" jobs, collect survivors
     for (size_t i = 0; i < total_jobs; i++) {
         auto& job = active_jobs[i];
         
@@ -38,6 +39,7 @@ void reap_background_jobs() {
         pid_t result = waitpid(job.pid, &status, WNOHANG);
 
         if (result > 0) {
+            // It's finished! Print Done right now.
             string current_status = "Done";
             if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
                 job.command = job.command.substr(0, job.command.size() - 2);
@@ -54,9 +56,12 @@ void reap_background_jobs() {
                  << current_status << status_padding 
                  << job.command << endl;
         } else {
+            // Still active
             remaining_jobs.push_back(job);
         }
     }
+    
+    // Update our array to contain ONLY running jobs
     active_jobs = remaining_jobs;
 }
 char* command_generator(const char* text, int state) {
@@ -214,22 +219,23 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "jobs") {
+        // 1. Clear out dead entries and print their "Done" statements first
         reap_background_jobs();
-        size_t total_jobs=active_jobs.size();
-        
-        for(int i=0;i<total_jobs;i++){  
-            char marker=' ';
-            if(i==(total_jobs-1)){
-                marker='+';
-            }
-            if(i==(total_jobs-2)){
-                marker='-';
-            }
-            string status_padding = "                 ";
+
+        // 2. Now print the remaining active jobs with FRESHLY calculated markers
+        size_t running_count = active_jobs.size();
+        for (size_t i = 0; i < running_count; i++) {
+            char marker = ' '; 
+            if (i == running_count - 1) marker = '+';
+            else if (i == running_count - 2) marker = '-';
+
+            string status_padding = "                 "; // 17 spaces for "Running"
+            
             cout << "[" << active_jobs[i].job_num << "]" << marker << "  " 
                  << "Running" << status_padding 
                  << active_jobs[i].command << endl;
         }
+
         if (inside_pipe) exit(0);
         return;
     }
