@@ -645,6 +645,7 @@ int main() {
 
                     BackgroundJob job = {next_job_number, pid, full_cmd};
                     active_jobs.push_back(job);
+                }
                 else{
                     int status;
                     waitpid(pid, &status, 0);
