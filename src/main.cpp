@@ -31,7 +31,6 @@ void reap_background_jobs() {
 
     vector<BackgroundJob> remaining_jobs;
 
-    // Phase 1: Only detect and print "Done" jobs, collect survivors
     for (size_t i = 0; i < total_jobs; i++) {
         auto& job = active_jobs[i];
         
@@ -39,7 +38,7 @@ void reap_background_jobs() {
         pid_t result = waitpid(job.pid, &status, WNOHANG);
 
         if (result > 0) {
-            // It's finished! Print Done right now.
+            // It just exited! Format and print it immediately to preserve sequence order
             string current_status = "Done";
             if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
                 job.command = job.command.substr(0, job.command.size() - 2);
@@ -55,13 +54,14 @@ void reap_background_jobs() {
             cout << "[" << job.job_num << "]" << marker << "  " 
                  << current_status << status_padding 
                  << job.command << endl;
+                 
+            // Since it is "Done", we DO NOT push it to remaining_jobs (it gets deleted)
         } else {
-            // Still active
+            // Still running, keep tracking it
             remaining_jobs.push_back(job);
         }
     }
     
-    // Update our array to contain ONLY running jobs
     active_jobs = remaining_jobs;
 }
 char* command_generator(const char* text, int state) {
@@ -219,22 +219,41 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "jobs") {
-        // 1. Clear out dead entries and print their "Done" statements first
-        reap_background_jobs();
+        size_t total_jobs = active_jobs.size();
+        vector<BackgroundJob> remaining_jobs;
 
-        // 2. Now print the remaining active jobs with FRESHLY calculated markers
-        size_t running_count = active_jobs.size();
-        for (size_t i = 0; i < running_count; i++) {
-            char marker = ' '; 
-            if (i == running_count - 1) marker = '+';
-            else if (i == running_count - 2) marker = '-';
-
-            string status_padding = "                 "; // 17 spaces for "Running"
+        for (size_t i = 0; i < total_jobs; i++) {
+            auto& job = active_jobs[i];
             
-            cout << "[" << active_jobs[i].job_num << "]" << marker << "  " 
-                 << "Running" << status_padding 
-                 << active_jobs[i].command << endl;
+            int status;
+            pid_t result = waitpid(job.pid, &status, WNOHANG);
+
+            string current_status = "Running";
+            if (result > 0) {
+                current_status = "Done";
+                if (job.command.size() >= 2 && job.command.substr(job.command.size() - 2) == " &") {
+                    job.command = job.command.substr(0, job.command.size() - 2);
+                }
+            } else {
+                // Only running jobs survive for the NEXT prompt/command
+                remaining_jobs.push_back(job);
+            }
+
+            // Markers are calculated based on the snapshot index order
+            char marker = ' '; 
+            if (i == total_jobs - 1) marker = '+';
+            else if (i == total_jobs - 2) marker = '-';
+
+            int spaces_needed = 24 - current_status.length();
+            string status_padding(spaces_needed, ' ');
+
+            cout << "[" << job.job_num << "]" << marker << "  " 
+                 << current_status << status_padding 
+                 << job.command << endl;
         }
+
+        // Overwrite global tracker with the survivors
+        active_jobs = remaining_jobs;
 
         if (inside_pipe) exit(0);
         return;
