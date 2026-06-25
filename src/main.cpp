@@ -18,6 +18,13 @@ using namespace std;
 vector<string> completion_candidates;
 static int history_synced_count = 0;
 static int next_job_number = 1;
+
+struct BackgroundJob{
+    int job_num;
+    pid_t pid;  
+    string command;
+};
+
 char* command_generator(const char* text, int state) {
     static size_t list_index, len;
 
@@ -173,6 +180,12 @@ void run_command_node(const vector<string>& cmd_tokens, bool inside_pipe) {
         return;
     }
     else if (command == "jobs") {
+        for(const auto& job: active_jobs){
+            string status_padding = "                 ";
+            cout << "[" << job.job_num << "]+  " 
+                 << "Running" << status_padding 
+                 << job.command << endl;
+        }
         if (inside_pipe) exit(0);
         return;
     }
@@ -540,6 +553,13 @@ int main() {
             else {
                 if(is_background){
                     cout<<"["<<next_job_number<<"] "<<pid<<endl;
+                    string full_cmd="";
+                    for(size_t i=0;i<tokens.size();i++){
+                        full_cmd+=tokens[i]+(i + 1 < tokens.size() ? " " : "");
+                    }
+                    full_cmd+=" &";
+                    BackgroundJob job={next_job_number,pid,full_cmd};
+                    active_jobs.push_back(job);
                     next_job_number++;
                 }
                 else{
