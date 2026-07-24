@@ -22,21 +22,18 @@ struct BackgroundJob {
     string command;
 };
 
-// Global variables shared with signal handlers must be modified carefully
 vector<string> completion_candidates;
 static int history_synced_count = 0;
 static int next_job_number = 1;
 static vector<BackgroundJob> active_jobs;
-static pid_t foreground_pid = 0; // Tracks the currently executing foreground process
+static pid_t foreground_pid = 0; 
 
-// Asynchronous signal handler to instantly reap zombie background processes
 void sigchld_handler(int sig) {
-    (void)sig; // Suppress unused parameter warning
+    (void)sig; 
     int saved_errno = errno;
     int status;
     pid_t pid;
 
-    // Reap ALL terminated or stopped child processes that are waiting
     while ((pid = waitpid(-1, &status, WNOHANG | WUNTRACED | WCONTINUED)) > 0) {
         for (size_t i = 0; i < active_jobs.size(); i++) {
             if (active_jobs[i].pid == pid) {
@@ -48,8 +45,6 @@ void sigchld_handler(int sig) {
                         cmd = cmd.substr(0, cmd.size() - 2);
                     }
                     
-                    // Safe asynchronous I/O print warning: write() is async-signal-safe, 
-                    // but simple cout is generally acceptable in academic/simulation shells.
                     cout << "\n[" << active_jobs[i].job_num << "]  " 
                          << current_status << "                " << cmd << endl;
                     
@@ -62,36 +57,28 @@ void sigchld_handler(int sig) {
     errno = saved_errno;
 }
 
-// Signal handler for Ctrl+C (SIGINT)
 void sigint_handler(int sig) {
     (void)sig;
     if (foreground_pid > 0) {
-        // Forward the interrupt signal directly to the running foreground child
         kill(foreground_pid, SIGINT);
     } else {
-        // No foreground job: Clear line and print a fresh prompt
         cout << "\n";
         rl_on_new_line();
         rl_replace_line("", 0);
         rl_redisplay();
     }
 }
-
-// Signal handler for Ctrl+Z (SIGTSTP)
 void sigtstp_handler(int sig) {
     (void)sig;
     if (foreground_pid > 0) {
-        // Forward suspend signal to the foreground process
         kill(foreground_pid, SIGTSTP);
         
-        // Add the process into our tracking vector as suspended
         int max_num = 0;
         for (const auto& job : active_jobs) {
             if (job.job_num > max_num) max_num = job.job_num;
         }
         int job_id = active_jobs.empty() ? 1 : max_num + 1;
         
-        // Note: In an un-isolated environment, you would scrape the command text here.
         BackgroundJob job = {job_id, foreground_pid, "Stopped Foreground Job"};
         active_jobs.push_back(job);
         
@@ -105,8 +92,6 @@ void sigtstp_handler(int sig) {
 }
 
 void reap_background_jobs() {
-    // Kept for backward compatibility with your main execution loop architecture,
-    // though sigchld_handler now cleans up dead jobs automatically on interrupt fire.
     size_t total_jobs = active_jobs.size();
     if (total_jobs == 0) return;
 
@@ -491,7 +476,7 @@ int main() {
     
     sa_chld.sa_handler = sigchld_handler;
     sigemptyset(&sa_chld.sa_mask);
-    sa_chld.sa_flags = SA_RESTART | SA_NOCLDSTOP; // Avoid interruption during process suspensions
+    sa_chld.sa_flags = SA_RESTART | SA_NOCLDSTOP;
     sigaction(SIGCHLD, &sa_chld, NULL);
 
     sa_int.sa_handler = sigint_handler;
@@ -708,7 +693,6 @@ int main() {
         } else {
             pid_t pid = fork();
             if (pid == 0) {
-                // Restore standard signal hooks inside external executions
                 signal(SIGINT, SIG_DFL);
                 signal(SIGTSTP, SIG_DFL);
                 run_command_node(tokens, true);
